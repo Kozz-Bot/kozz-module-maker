@@ -4,6 +4,8 @@ import { createDeleteMessagePayload } from '../../../Message/PayloadCreation';
 
 export type ProcessedMessage = MessageReceivedByGateway & {
 	delete: (local?: boolean) => any;
+	/** Edits this account's own text message. Observe submission events for ACK. */
+	edit: (body: string) => any;
 	quotedMessage: ProcessedMessage | undefined;
 };
 
@@ -25,6 +27,10 @@ export const addSelfDeleteToMessages = (
 	return {
 		...message,
 		delete: createSelfDelete(socket, message),
+		edit: (body: string) => socket.emit('edit_message', {
+			messageId: message.id, boundaryId: message.boundaryId,
+			newContent: { body },
+		}),
 		quotedMessage: message.quotedMessage
 			? addSelfDeleteToMessages(socket, message.quotedMessage)
 			: undefined,

@@ -6,6 +6,7 @@ import { withMedia } from './Reply/WithMedia';
 import { withSticker } from './Reply/WithSticker';
 import { withTemplate } from './Reply/WithTemplate';
 import { withButtons } from './Reply/WithButtons';
+import { withList } from './Reply/WithList';
 
 export const createReply = (
 	socket: Socket,
@@ -19,7 +20,9 @@ export const createReply = (
 	reply.withSticker = withSticker(socket, messagePayload);
 	reply.withTemplate = withTemplate(socket, messagePayload, templatePath);
 	reply.withMedia = withMedia(socket, messagePayload);
+	reply.withVoice = (media: import('kozz-types').Media) => reply.withMedia({ ...media, asVoiceNote: true });
 	reply.withButtons = withButtons(socket, messagePayload);
+	reply.withList = withList(socket, messagePayload);
 
 	return reply;
 };

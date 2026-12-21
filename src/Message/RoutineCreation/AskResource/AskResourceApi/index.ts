@@ -30,14 +30,17 @@ export const ask = async (
 		},
 	};
 
-	socket.emit('ask_resource', requestPayload);
-
-	return new Promise(resolve => {
+	return new Promise((resolve, reject) => {
 		socket.once(
 			`reply_resource/${requestId}`,
 			(payload: ProvideResourcePayload) => {
+				if (payload.error) {
+					reject(Object.assign(new Error(payload.error.message), payload.error));
+					return;
+				}
 				resolve(payload);
 			}
 		);
+		socket.emit('ask_resource', requestPayload);
 	});
 };
