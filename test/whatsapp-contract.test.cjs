@@ -8,6 +8,7 @@ const { addSelfDeleteToMessages } = require('../dist/Message/RoutineCreation/Del
 
 test('resource errors pass through real boundary and module helpers without confusing absent data', async () => {
  const handler = new EventEmitter(), socket = new EventEmitter();
+ socket.connect = () => socket;
  socket.emit = (name, payload) => {
   if(name==='reply_resource') return EventEmitter.prototype.emit.call(handler,`reply_resource/${payload.request.id}`,payload);
   return EventEmitter.prototype.emit.call(socket,name,payload);

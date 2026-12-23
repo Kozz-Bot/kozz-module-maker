@@ -21,7 +21,8 @@ export type ControllerInitParams<Methods extends Record<string, TypeString>> = {
 	customSocketPath?: string;
 
 	templatePath?: string;
-	signature?: string;
+	/** Connect module credential. Defaults to KOZZ_MODULE_TOKEN. */
+	token?: string;
 
 	commands?: {
 		boundariesToHandle: string[];
@@ -37,11 +38,22 @@ export const createModule = <Methods extends Record<string, TypeString>>({
 	address,
 	commands,
 	proxy,
-	signature,
+	token = process.env.KOZZ_MODULE_TOKEN,
 	templatePath,
 	customSocketPath,
-	namespace = process.env.KOZZ_NAMESPACE || process.env.NAMESPACE || 'default',
+	namespace = token
+		? undefined
+		: process.env.KOZZ_NAMESPACE || process.env.NAMESPACE || 'default',
 }: ControllerInitParams<Methods>) => {
+	const keyId = token?.match(/^kzm_([a-f0-9-]{36})\.[A-Za-z0-9_-]{43}$/)?.[1];
+	if (token !== undefined && (!keyId || proxy || commands?.aliases?.length))
+		throw new Error('Token de módulo inválido ou opções incompatíveis.');
+	if (
+		token &&
+		!/^(https|wss):/.test(address) &&
+		!/^(http|ws):\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(address)
+	)
+		throw new Error('Use HTTPS ou WSS para o Connect.');
 	const { moduleUseFns, use } = createUseFns(() => instance);
 	const proxies = proxy ? (Array.isArray(proxy) ? proxy : [proxy]) : [];
 	let removeProxiedMessagesListener = () => {};
@@ -49,29 +61,37 @@ export const createModule = <Methods extends Record<string, TypeString>>({
 	const { socket, registerMethods } = connect(
 		() => {
 			console.log(
-				`Introducing ${name} to gateway on address ${address} with socketPath ${customSocketPath} in namespace ${namespace}`
+				`Introducing ${name} to gateway on address ${address} with socketPath ${customSocketPath} in namespace ${namespace ?? 'Connect'}`
 			);
 			introduce(
 				socket,
 				name,
 				commands?.methods || {},
 				commands?.aliases,
-				namespace,
-				signature
+				namespace
 			);
 			if (proxies.length) {
 				removeProxiedMessagesListener();
-				removeProxiedMessagesListener = onProxiedMessages(socket, proxies, name);
+				removeProxiedMessagesListener = onProxiedMessages(
+					socket,
+					proxies,
+					name
+				);
 				// Subscribe after registration so the gateway can resolve this module.
-				socket.once('introduction_ack', (ack: { success?: boolean; error?: string }) => {
-					if (!ack?.success) {
-						console.warn(`Could not register proxy for ${name}: ${ack?.error || 'introduction rejected'}`);
-						return;
+				socket.once(
+					'introduction_ack',
+					(ack: { success?: boolean; error?: string }) => {
+						if (!ack?.success) {
+							console.warn(
+								`Could not register proxy for ${name}: ${ack?.error || 'introduction rejected'}`
+							);
+							return;
+						}
+						proxies.forEach(proxyConfig => {
+							requestProxy(socket, { address, name, ...proxyConfig });
+						});
 					}
-					proxies.forEach(proxyConfig => {
-						requestProxy(socket, { address, name, ...proxyConfig });
-					});
-				});
+				);
 			}
 		},
 		address,
@@ -79,7 +99,8 @@ export const createModule = <Methods extends Record<string, TypeString>>({
 		templatePath || '',
 		name,
 		commands?.boundariesToHandle || [],
-		customSocketPath
+		customSocketPath ?? (token ? '/wpp/automate/v1/events' : undefined),
+		{ namespace, token, keyId }
 	);
 
 	const executeCommand = registerMethods(commands?.methods || {});
