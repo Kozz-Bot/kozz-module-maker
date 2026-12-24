@@ -12,15 +12,18 @@ import { type MessageReceivedByGateway, type ProxySource } from 'kozz-types';
 
 const matchesSource = (
 	source: ProxySource,
-	message: MessageReceivedByGateway
+	message: MessageReceivedByGateway,
+	managed: boolean
 ) =>
-	source.boundary === message.boundaryName &&
+	(source.boundary === message.boundaryName ||
+		(managed && source.boundary === 'kozz-zapo' && message.boundaryName.startsWith('kozz-zapo-'))) &&
 	(source.chats === '*' || source.chats.includes(message.chatId));
 
 export const onProxiedMessages = (
 	socket: Socket,
 	proxies: readonly ProxyConfig[],
-	handlerName: string
+	handlerName: string,
+	managed = false
 ) => {
 	const normalizedProxies = proxies.map(proxy => ({
 		...proxy,
@@ -29,7 +32,7 @@ export const onProxiedMessages = (
 
 	const listener = (payload: MessageReceivedByGateway) => {
 		normalizedProxies
-			.filter(proxy => matchesSource(proxy.source, payload))
+			.filter(proxy => matchesSource(proxy.source, payload, managed))
 			.forEach(proxy => {
 				const proxiedMessageObject = createProxiedMessageOject(
 					socket,

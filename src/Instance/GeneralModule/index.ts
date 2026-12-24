@@ -46,8 +46,8 @@ export const createModule = <Methods extends Record<string, TypeString>>({
 		: process.env.KOZZ_NAMESPACE || process.env.NAMESPACE || 'default',
 }: ControllerInitParams<Methods>) => {
 	const keyId = token?.match(/^kzm_([a-f0-9-]{36})\.[A-Za-z0-9_-]{43}$/)?.[1];
-	if (token !== undefined && (!keyId || proxy || commands?.aliases?.length))
-		throw new Error('Token de módulo inválido ou opções incompatíveis.');
+	if (token !== undefined && !keyId)
+		throw new Error('Token de módulo inválido.');
 	if (
 		token &&
 		!/^(https|wss):/.test(address) &&
@@ -75,7 +75,8 @@ export const createModule = <Methods extends Record<string, TypeString>>({
 				removeProxiedMessagesListener = onProxiedMessages(
 					socket,
 					proxies,
-					name
+					name,
+					Boolean(token)
 				);
 				// Subscribe after registration so the gateway can resolve this module.
 				socket.once(
